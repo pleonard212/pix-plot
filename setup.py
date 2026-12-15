@@ -49,7 +49,7 @@ setup(
     'tensorflow==2.13.0',
     'tqdm==4.61.1',
     'umap-learn==0.5.7',
-    'yale-dhlab-rasterfairy>=1.0.3',
+    'rasterfairy @ https://github.com/Quasimondo/RasterFairy/archive/610fc842ea196fe5010f3c4786f0d5997528436d.zip',
     'yale-dhlab-keras-preprocessing>=1.1.1',
     'matplotlib'
   ],
