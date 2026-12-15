@@ -51,7 +51,7 @@ setup(
     'six==1.15.0',
     'tensorflow==2.13.0',
     'tqdm==4.61.1',
-    'umap-learn==0.5.1',
+    'umap-learn==0.5.7',
     'yale-dhlab-rasterfairy>=1.0.3',
     'yale-dhlab-keras-preprocessing>=1.1.1',
     'matplotlib'
