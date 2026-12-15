@@ -17,9 +17,6 @@ import uuid
 import sys
 import os
 
-if not hasattr(np, 'float'):
-  np.float = float
-
 def timestamp():
   '''Return a string for printing the current time'''
   return str(datetime.datetime.now()) + ':'
@@ -44,7 +41,6 @@ if '--copy_web_only' not in sys.argv:
   from sklearn.decomposition import PCA
   import tensorflow.keras.backend as K
   from iiif_downloader import Manifest
-  from rasterfairy import coonswarp
   from tensorflow import compat
   from scipy.stats import kde
   from PIL import ImageFile
@@ -769,14 +765,6 @@ def get_rasterfairy_layout(**kwargs):
   if umap.shape[-1] != 2:
     print(timestamp(), 'Could not create rasterfairy layout because data is not 2D')
     return None
-  umap = (umap + 1)/2 # scale 0:1
-  try:
-    umap = coonswarp.rectifyCloud(umap, # stretch the distribution
-      perimeterSubdivisionSteps=4,
-      autoPerimeterOffset=False,
-      paddingScale=1.05)
-  except Exception as exc:
-    print(timestamp(), 'Coonswarp rectification could not be performed', exc)
   pos = rasterfairy.transformPointCloud2D(umap)[0]
   return write_layout(out_path, pos, **kwargs)
 
@@ -853,7 +841,7 @@ def get_custom_layout(**kwargs):
       if found_coords:
         print(timestamp(), 'Some images are missing coordinates; skipping custom layout')
   if not found_coords: return
-  coords = np.array(coords).astype(np.float)
+  coords = np.array(coords).astype(float)
   coords = (minmax_scale(coords)-0.5)*2
   print(timestamp(), 'Creating custom layout')
   return {
