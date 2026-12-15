@@ -8,7 +8,7 @@ import warnings; warnings.filterwarnings('ignore')
 from os.path import basename, join, exists, dirname, realpath
 from distutils.dir_util import copy_tree
 import numpy as np
-import pkg_resources
+from importlib.metadata import version as dist_version
 import datetime
 import argparse
 import shutil
@@ -1300,8 +1300,7 @@ def write_images(**kwargs):
 
 def get_version():
   '''Return the version of pixplot installed'''
-  return pkg_resources.get_distribution('pixplot').version
-
+  return dist_version('pixplot')
 
 class Image:
   def __init__(self, *args, **kwargs):
