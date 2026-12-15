@@ -1,27 +1,26 @@
 # PixPlot
 
-This repository contains code that can be used to visualize tens of thousands of images in a two-dimensional projection within which similar images are clustered together. The image analysis uses Tensorflow's Inception bindings, and the visualization layer uses a custom WebGL viewer.
+PixPlot visualizes tens of thousands of images in a two-dimensional projection, clustering similar images together. The image analysis uses Tensorflow's Inception bindings, and the visualization layer uses a custom WebGL viewer.
 
-See the [change log](https://github.com/YaleDHLab/pix-plot/wiki/Change-Log) for recent updates.
+See the [change log](https://github.com/pleonard212/pix-plot/wiki/Change-Log) for recent updates.
 
 ![App preview](./pixplot/web/assets/images/preview.png?raw=true)
 
 ## Installation & Dependencies
 
-We maintain several platform-specific [installation cookbooks](https://github.com/YaleDHLab/pix-plot/wiki) online.
+We maintain several platform-specific [installation cookbooks](https://github.com/pleonard212/pix-plot/wiki) online.
 
-Broadly speaking, to install the Python dependencies, we recommend you [install Anaconda](https://www.anaconda.com/products/individual#Downloads) and then create a conda environment with a Python 3.x runtime:
+Broadly speaking, to install the Python dependencies, we recommend you [install Anaconda](https://www.anaconda.com/products/individual#Downloads) and then create a conda environment. PixPlot currently requires a Python 3.10 or 3.11 runtime:
 
 ```bash
-conda create --name=3.10 python=3.10
-source activate 3.10
+conda create --name=pixplot python=3.11
+conda activate pixplot
 ```
 
 Then you can install the dependencies by running:
 
-```
-bash
-pip install https://github.com/yaledhlab/pix-plot/archive/master.zip
+```bash
+pip install https://github.com/pleonard212/pix-plot/archive/master.zip
 ```
 
 The website that PixPlot eventually creates requires a WebGL-enabled browser.
@@ -37,11 +36,7 @@ pixplot --images "path/to/images/*.jpg"
 To see the results of this process, you can start a web server by running:
 
 ```bash
-# for python 3.x
 python -m http.server 5000
-
-# for python 2.x
-python -m SimpleHTTPServer 5000
 ```
 
 The visualization will then be available at `http://localhost:5000/output`.
@@ -77,7 +72,7 @@ pixplot --images "path/to/images/*.jpg" --cell_size 10
 
 ## Controlling UMAP Layout
 
-The [UMAP algorithm](https://github.com/lmcinnes/umap) is particularly sensitive to three hyperparemeters:
+The [UMAP algorithm](https://github.com/lmcinnes/umap) is particularly sensitive to three hyperparameters:
 
 ```
 --min_dist: determines the minimum distance between points in the embedding
