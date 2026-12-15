@@ -1,11 +1,7 @@
 from os.path import join
 from setuptools import setup
 import os
-import sys
 
-# validate python version
-if sys.version_info < (3, 6):
-  sys.exit('Sorry, PixPlot requires Python 3.6 or later')
 
 # populate list of all paths in `./pixplot/web`
 web = []
@@ -21,6 +17,7 @@ for i in dirs:
 setup(
   name='pixplot',
   version='0.0.113',
+  python_requires='>=3.10,<3.12',
   packages=['pixplot'],
   package_data={
     'pixplot': web,
@@ -31,7 +28,7 @@ setup(
             'tensorflow',
             'machine-learning'],
   description='Visualize large image collections with WebGL',
-  url='https://github.com/yaledhlab/pix-plot',
+  url='https://github.com/pleonard212/pix-plot',
   author='Douglas Duhaime',
   author_email='douglas.duhaime@gmail.com',
   license='MIT',
