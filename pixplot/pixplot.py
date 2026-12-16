@@ -307,6 +307,11 @@ def stream_images(**kwargs):
       print(timestamp(), 'Image', i, 'could not be processed --', exc)
 
 
+def get_metadata_rows(**kwargs):
+  '''Return one metadata dict per image without loading each file'''
+  return [m or {} for m in (kwargs.get('metadata') or [])]
+
+
 def clean_filename(s, **kwargs):
   '''Given a string that points to a filename, return a clean filename'''
   s = unquote(os.path.basename(s))
@@ -831,9 +836,9 @@ def get_custom_layout(**kwargs):
   if not kwargs.get('metadata'): return
   found_coords = False
   coords = []
-  for i in stream_images(**kwargs):
-    x = i.metadata.get('x')
-    y = i.metadata.get('y')
+  for m in get_metadata_rows(**kwargs):
+    x = m.get('x')
+    y = m.get('y')
     if x and y:
       found_coords = True
       coords.append([x, y])
@@ -874,7 +879,7 @@ def get_date_layout(cols=3, bin_units='years', **kwargs):
     }
   # date layout is not cached, so fetch dates and process
   print(timestamp(), 'Creating date layout with {} columns'.format(cols))
-  datestrings = [i.metadata.get('year', 'no_date') for i in stream_images(**kwargs)]
+  datestrings = [m.get('year', 'no_date') for m in get_metadata_rows(**kwargs)]
   dates = [datestring_to_date(i) for i in datestrings]
   rounded_dates = [round_date(i, bin_units) for i in dates]
   # create d[formatted_date] = [indices into datestrings of dates that round to formatted_date]
@@ -995,8 +1000,8 @@ def get_categorical_layout(null_category='Other', margin=2, **kwargs):
   for idx, i in enumerate(keys_and_counts):
     offsets[i['key']] += sum([j['count'] for j in keys_and_counts[:idx]])
   sorted_points = []
-  for idx, i in enumerate(stream_images(**kwargs)):
-    category = i.metadata.get('category', null_category)
+  for m in get_metadata_rows(**kwargs):
+    category = m.get('category', null_category)
     sorted_points.append(points[ offsets[category] + counts[category] ])
     counts[category] += 1
   sorted_points = np.array(sorted_points)
@@ -1103,9 +1108,9 @@ def get_geographic_layout(**kwargs):
   out_path = get_path('layouts', 'geographic', **kwargs)
   l = []
   coords = False
-  for idx, i in enumerate(stream_images(**kwargs)):
-    lat = float(i.metadata.get('lat', 0)) / 180
-    lng = float(i.metadata.get('lng', 0)) / 180 # the plot draws longitude twice as tall as latitude
+  for m in get_metadata_rows(**kwargs):
+    lat = float(m.get('lat', 0)) / 180
+    lng = float(m.get('lng', 0)) / 180 # the plot draws longitude twice as tall as latitude
     if lat or lng: coords = True
     l.append([lng, lat])
   if coords:
