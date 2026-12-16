@@ -33,6 +33,7 @@ if '--copy_web_only' not in sys.argv:
   from sklearn.metrics import pairwise_distances_argmin_min
   from tensorflow.keras.preprocessing.image import load_img
   from collections import defaultdict, namedtuple
+  from concurrent.futures import ThreadPoolExecutor
   from dateutil.parser import parse as parse_date
   from sklearn.preprocessing import minmax_scale
   from pointgrid import align_points_to_grid
@@ -138,6 +139,7 @@ config = {
   'seed': 24,
   'n_clusters': 12,
   'geojson': None,
+  'n_jobs': None,
 }
 
 
@@ -305,6 +307,34 @@ def stream_images(**kwargs):
       yield Image(i, metadata=metadata)
     except Exception as exc:
       print(timestamp(), 'Image', i, 'could not be processed --', exc)
+
+
+def get_n_workers(**kwargs):
+  '''Return --n_jobs if specified, otherwise use 80% CPU cores'''
+  if kwargs.get('n_jobs'):
+    return max(1, kwargs['n_jobs'])
+  try:
+    n_cpus = len(os.sched_getaffinity(0)) # Linux
+  except AttributeError:
+    n_cpus = os.cpu_count() or 1 # OS X + Windows
+  return max(1, int(n_cpus * 0.8))
+  
+  
+def map_images(fn, **kwargs):
+  '''
+  Load each image in image_paths and apply fn to it using a thread pool;
+  yield the results in input order, skipping failed images
+  '''
+  def load_and_apply(path):
+    try:
+      return fn(Image(path, metadata=None))
+    except Exception as exc:
+      print(timestamp(), 'Image', path, 'could not be processed --', exc)
+      return None
+  with ThreadPoolExecutor(max_workers=get_n_workers(**kwargs)) as executor:
+    for result in executor.map(load_and_apply, kwargs['image_paths']):
+      if result is not None:
+        yield result
 
 
 def get_metadata_rows(**kwargs):
@@ -499,14 +529,18 @@ def get_atlas_data(**kwargs):
   if not os.path.exists(out_dir):
     os.makedirs(out_dir)
   # else create the atlas images and store the positions of cells in atlases
-  print(timestamp(), 'Creating atlas files')
+  print(timestamp(), 'Creating atlas files with {} threads'.format(get_n_workers(**kwargs)))
   n = 0 # number of atlases
   x = 0 # x pos in atlas
   y = 0 # y pos in atlas
   positions = [] # l[cell_idx] = atlas data
   atlas = np.zeros((kwargs['atlas_size'], kwargs['atlas_size'], 3))
-  for idx, i in enumerate(stream_images(**kwargs)):
+  def prepare_cell(i):
+    '''Resize one image for the atlas and measure its lod-sized dimensions'''
     cell_data = i.resize_to_height(kwargs['cell_size'])
+    h, w, _ = i.resize_to_max(kwargs['lod_cell_height']).shape
+    return cell_data, w, h
+  for cell_data, w, h in map_images(prepare_cell, **kwargs):
     _, v, _ = cell_data.shape
     appendable = False
     if (x + v) <= kwargs['atlas_size']:
@@ -522,9 +556,6 @@ def get_atlas_data(**kwargs):
       x = 0
       y = 0
     atlas[y:y+kwargs['cell_size'], x:x+v] = cell_data
-    # find the size of the cell in the lod canvas
-    lod_data = i.resize_to_max(kwargs['lod_cell_height'])
-    h,w,_ = lod_data.shape # h,w,colors in lod-cell sized image `i`
     positions.append({
       'idx': n, # atlas idx
       'x': x, # x offset of cell in atlas
@@ -1273,22 +1304,23 @@ def get_heightmap(path, label, **kwargs):
 
 def write_images(**kwargs):
   '''Write all originals and thumbs to the output dir'''
-  for i in stream_images(**kwargs):
+  originals_dir = join(kwargs['out_dir'], 'originals')
+  thumbs_dir = join(kwargs['out_dir'], 'thumbs')
+  os.makedirs(originals_dir, exist_ok=True)
+  os.makedirs(thumbs_dir, exist_ok=True)
+  def write_one(i):
+    '''Write the lightbox original and the lod thumbnail for one image'''
     filename = clean_filename(i.path)
     # copy original for lightbox
-    out_dir = join(kwargs['out_dir'], 'originals')
-    if not exists(out_dir): os.makedirs(out_dir)
-    out_path = join(out_dir, filename)
+    out_path = join(originals_dir, filename)
     if not os.path.exists(out_path):
-      resized = i.resize_to_height(600)
-      resized = array_to_img(resized)
-      save_img(out_path, resized)
+      save_img(out_path, array_to_img(i.resize_to_height(600)))
     # copy thumb for lod texture
-    out_dir = join(kwargs['out_dir'], 'thumbs')
-    if not exists(out_dir): os.makedirs(out_dir)
-    out_path = join(out_dir, filename)
-    img = array_to_img(i.resize_to_max(kwargs['lod_cell_height']))
-    save_img(out_path, img)
+    save_img(join(thumbs_dir, filename), array_to_img(i.resize_to_max(kwargs['lod_cell_height'])))
+    return filename
+  print(timestamp(), 'Writing originals and thumbs with {} threads'.format(get_n_workers(**kwargs)))
+  for _ in map_images(write_one, **kwargs):
+    pass
 
 
 def get_version():
@@ -1366,6 +1398,7 @@ def parse():
   parser.add_argument('--plot_id', type=str, default=config['plot_id'], help='unique id for a plot; useful for resuming processing on a started plot')
   parser.add_argument('--seed', type=int, default=config['seed'], help='seed for random processes')
   parser.add_argument('--n_clusters', type=int, default=config['n_clusters'], help='number of clusters to use when clustering with kmeans')
+  parser.add_argument('--n_jobs', type=int, default=config['n_jobs'], help='number of threads for image processing; if unspecified, use 80%% of available CPUs')
   parser.add_argument('--geojson', type=str, default=config['geojson'], help='path to a GeoJSON file with shapes to be rendered on a map')
   config.update(vars(parser.parse_args()))
   process_images(**config)
