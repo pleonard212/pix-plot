@@ -32,7 +32,7 @@ if '--copy_web_only' not in sys.argv:
   from tensorflow.keras.applications import InceptionV3, imagenet_utils
   from sklearn.metrics import pairwise_distances_argmin_min
   from tensorflow.keras.preprocessing.image import load_img
-  from collections import defaultdict, namedtuple
+  from collections import Counter, defaultdict, namedtuple
   from concurrent.futures import ThreadPoolExecutor
   from dateutil.parser import parse as parse_date
   from sklearn.preprocessing import minmax_scale
@@ -198,8 +198,7 @@ def filter_images(**kwargs):
   # validate that input image names are unique
   image_paths = set(get_image_paths(images=kwargs["images"], out_dir=kwargs["out_dir"]))
   image_names = list(map(clean_filename,image_paths))
-  duplicates = set([x for x in image_names if image_names.count(x) > 1])
-
+  duplicates = set([x for x, count in Counter(image_names).items() if count > 1])
   if duplicates:
     raise Exception('''
       Image filenames should be unique, but the following filenames are duplicated\n
@@ -208,28 +207,31 @@ def filter_images(**kwargs):
   if not kwargs.get('shuffle', False):
     image_paths = sorted(image_paths)
   # process and filter the images
-  filtered_image_paths = []
-  for i in stream_images(image_paths=image_paths):
+  def check_image(i):
+    '''Return (path, None) if image i is usable, else (None, the reason to skip it)'''
     # get image height and width
     w, h = i.original.size
     # remove images with 0 height or width when resized to lod height
     if (h == 0) or (w == 0):
-      print(timestamp(), 'Skipping {} because it contains 0 height or width'.format(i.path))
-      continue
+      return None, 'Skipping {} because it contains 0 height or width'.format(i.path)
     # remove images that have 0 height or width when resized
     try:
-      resized = i.resize_to_max(kwargs['lod_cell_height'])
+      i.resize_to_max(kwargs['lod_cell_height'])
     except ValueError:
-      print(timestamp(), 'Skipping {} because it contains 0 height or width when resized'.format(i.path))
-      continue
+      return None, 'Skipping {} because it contains 0 height or width when resized'.format(i.path)
     except OSError:
-      print(timestamp(), 'Skipping {} because it could not be resized'.format(i.path))
-      continue
+      return None, 'Skipping {} because it could not be resized'.format(i.path)
     # remove images that are too wide for the atlas
     if (w/h) > (kwargs['atlas_size']/kwargs['cell_size']):
-      print(timestamp(), 'Skipping {} because its dimensions are oblong'.format(i.path))
-      continue
-    filtered_image_paths.append(i.path)
+      return None, 'Skipping {} because its dimensions are oblong'.format(i.path)
+    return i.path, None
+  print(timestamp(), 'Checking images with {} threads'.format(get_n_workers(**kwargs)))
+  filtered_image_paths = []
+  for path, reason in map_images(check_image, **dict(kwargs, image_paths=image_paths)):
+    if reason:
+      print(timestamp(), reason)
+    else:
+      filtered_image_paths.append(path)
   # if there are no remaining images, throw an error
   if len(filtered_image_paths) == 0:
     raise Exception('No images were found! Please check your input image glob.')
@@ -242,7 +244,7 @@ def filter_images(**kwargs):
   img_bn = set([clean_filename(i, **kwargs) for i in filtered_image_paths])
   # identify images with metadata and those without metadata
   meta_present = img_bn.intersection(meta_bn)
-  meta_missing = list(img_bn - meta_bn)
+  meta_missing = sorted(img_bn - meta_bn)
   # notify the user of images that are missing metadata
   if meta_missing:
     print(timestamp(), ' ! Some images are missing metadata:\n  -', '\n  - '.join(meta_missing[:10]))
