@@ -315,11 +315,8 @@ Texture.prototype.load = function() {
 
 // Get the number of atlases to load into this texture
 Texture.prototype.getAtlasCount = function() {
-  var val = (data.atlasCount / config.atlasesPerTex) > (this.idx + 1)
-    ? config.atlasesPerTex
-    : data.atlasCount % config.atlasesPerTex;
-  // handle special case of single atlas that's size of single texture
-  return val ? val : 1;
+  // every texture is full except possibly the last, which holds the remaining atlases
+  return Math.min(config.atlasesPerTex, data.atlasCount - (this.idx * config.atlasesPerTex));
 }
 
 // Store the load progress of each atlas file
