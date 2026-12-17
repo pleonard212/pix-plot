@@ -41,6 +41,23 @@ python -m http.server 5000
 
 The visualization will then be available at `http://localhost:5000/output`.
 
+## Customizing Viewer Settings
+
+Nearly all aspects of the viewer can be customized by editing  HTML, JavaScript, or WebGL code, but a few common settings can be changed more easily. After you build a plot, open `output/data/manifest.json` in a text editor and find its `viewer` section:
+
+```json
+"viewer": {
+    "initial_layout": "umap",
+    "cluster_border_color": "#ffffff",
+    "lasso_border_color": "#eab755",
+    "border_width": 0.15
+},
+```
+
+Change any of these values and refresh your browser to see the result. For example, set `"initial_layout"` to `"alphabetic"` to open the plot in a grid sorted by filename, or set `"cluster_border_color"` to `"red"` to make cluster members stand out when you hover over a cluster's thumbnail.
+
+Processing your images again rebuilds `manifest.json` and resets these values. See [the documentation for customizing the viewer](docs/customizing-viewer.md) for all of the available settings, and for how to keep your choices when you rebuild a plot.
+
 ## Sample Data
 
 To acquire some sample data with which to build a plot, feel free to use some data prepared by Yale's DHLab:
@@ -114,17 +131,19 @@ Metadata should be in a comma-separated value file, should contain one row for e
 
 The following column labels are accepted:
 
-| *Column*         | *Description*                                           |
-| ---------------- | ------------------------------------------------------- |
-| **filename**     | the filename of the image                               |
-| **category**     | a categorical label for the image                       |
-| **tags**         | a pipe-delimited list of categorical tags for the image |
-| **description**  | a plaintext description of the image's contents         |
-| **permalink**    | a link to the image hosted on another domain            |
-| **year**         | a year timestamp for the image (should be an integer)   |
-| **label**        | a categorical label used for supervised UMAP projection |
-| **lat**          | the latitudinal position of the image                   |
-| **lng**          | the longitudinal position of the image                  |
+| *Column*         | *Description*                                             |
+| ---------------- | --------------------------------------------------------- |
+| **filename**     | the filename of the image                                 |
+| **category**     | a categorical label for the image                         |
+| **tags**         | a pipe-delimited list of categorical tags for the image   |
+| **description**  | a plaintext description of the image's contents           |
+| **permalink**    | a link to the image hosted on another domain              |
+| **year**         | a year timestamp for the image (should be an integer)     |
+| **label**        | a categorical label used for supervised UMAP projection   |
+| **lat**          | the latitudinal position of the image                     |
+| **lng**          | the longitudinal position of the image                    |
+| **x**            | the horizontal position of the image in the custom layout |
+| **y**            | the vertical position of the image in the custom layout   |
 
 ## IIIF Images
 

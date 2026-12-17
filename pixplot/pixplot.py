@@ -140,6 +140,7 @@ config = {
   'n_clusters': 12,
   'geojson': None,
   'n_jobs': None,
+  'viewer_settings': None,
 }
 
 
@@ -168,7 +169,28 @@ def preprocess_kwargs(**kwargs):
   for i in ['n_neighbors', 'min_dist']:
     if not isinstance(kwargs[i], list):
       kwargs[i] = [kwargs[i]]
+  kwargs['viewer'] = get_viewer_settings(**kwargs)
   return kwargs
+
+
+def get_viewer_settings(**kwargs):
+  '''Return the viewer display settings.  Pass an external file via --viewer_settings'''
+  settings = {
+    'initial_layout': 'umap',
+    'cluster_border_color': '#ffffff',
+    'lasso_border_color': '#eab755',
+    'border_width': 0.15,
+  }
+  if kwargs.get('viewer_settings'):
+    with open(kwargs['viewer_settings'], encoding='utf8') as f:
+      user_settings = json.load(f)
+    if not isinstance(user_settings, dict):
+      raise Exception('{} should contain a JSON object, like {{"initial_layout": "alphabetic"}}'.format(kwargs['viewer_settings']))
+    unknown = sorted(set(user_settings) - set(settings))
+    if unknown:
+      print(timestamp(), 'Ignoring unknown viewer settings:', ', '.join(unknown))
+    settings.update({k: v for k, v in user_settings.items() if k in settings})
+  return settings
 
 
 def copy_web_assets(**kwargs):
@@ -468,13 +490,19 @@ def get_manifest(**kwargs):
   if 'date' in layouts and layouts['date']:
     date_layout = read_json(layouts['date']['labels'], **kwargs)
     point_sizes['date'] = 1 / ((date_layout['cols']+1) * len(date_layout['labels']))
+  # start with a requested layout if the data supports it
+  viewer = dict(kwargs['viewer'])
+  if not layouts.get(viewer['initial_layout']):
+    print(timestamp(), 'This plot has no {} layout; starting with umap'.format(viewer['initial_layout']))
+    viewer['initial_layout'] = 'umap'
   # create manifest json
   manifest = {
     'version': get_version(),
     'plot_id': kwargs['plot_id'],
     'output_directory': os.path.split(kwargs['out_dir'])[0],
     'layouts': layouts,
-    'initial_layout': 'umap',
+    'initial_layout': viewer['initial_layout'],
+    'viewer': viewer,
     'point_sizes': point_sizes,
     'imagelist': get_path('imagelists', 'imagelist', **kwargs),
     'atlas_dir': kwargs['atlas_dir'],
@@ -1401,6 +1429,7 @@ def parse():
   parser.add_argument('--seed', type=int, default=config['seed'], help='seed for random processes')
   parser.add_argument('--n_clusters', type=int, default=config['n_clusters'], help='number of clusters to use when clustering with kmeans')
   parser.add_argument('--n_jobs', type=int, default=config['n_jobs'], help='number of threads for image processing; if unspecified, use 80%% of available CPUs')
+  parser.add_argument('--viewer_settings', type=str, default=config['viewer_settings'], help='path to JSON file of viewer display settings')
   parser.add_argument('--geojson', type=str, default=config['geojson'], help='path to a GeoJSON file with shapes to be rendered on a map')
   config.update(vars(parser.parse_args()))
   process_images(**config)
