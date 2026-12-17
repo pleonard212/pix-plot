@@ -77,6 +77,12 @@ function Config() {
     ease: Power1.easeOut,
     }
   }
+  this.viewer = { // display settings; the manifest's "viewer" section overrides 
+    initialLayout: 'umap',
+    clusterBorderColor: [255/255, 255/255, 255/255], // border when hovering over a cluster
+    lassoBorderColor: [234/255, 183/255, 85/255], // border of lasso-selected cells
+    borderWidth: 0.15,
+  }
   this.pickerMaxZ = 0.4; // max z value of camera to trigger picker modal
   this.atlasesPerTex = (this.size.texture/this.size.atlas)**2;
   this.isLocalhost = window.location.hostname.includes('localhost') ||
@@ -88,6 +94,32 @@ function Config() {
 
 Config.prototype.setIsNarrowDevice = function() {
   this.isNarrowDevice = window.innerWidth < this.mobileBreakpoint;
+}
+
+// apply the manifest's display settings, skipping invalid values and complaining
+Config.prototype.setViewerSettings = function(json) {
+  var settings = json.viewer || {};
+  if (json.initial_layout) this.viewer.initialLayout = json.initial_layout; // older manifests
+  if (typeof settings.initial_layout === 'string') {
+    this.viewer.initialLayout = settings.initial_layout;
+  }
+  ['cluster_border_color', 'lasso_border_color'].forEach(function(key) {
+    if (!(key in settings)) return;
+    var rgb = parseColor(settings[key]);
+    if (rgb) {
+      this.viewer[key == 'cluster_border_color' ? 'clusterBorderColor' : 'lassoBorderColor'] = rgb;
+    } else {
+      console.warn('Cannot parse ' + key + ' as a color:', settings[key]);
+    }
+  }.bind(this));
+  if ('border_width' in settings) {
+    var width = parseFloat(settings.border_width);
+    if (width >= 0 && width <= 1) {
+      this.viewer.borderWidth = width;
+    } else {
+      console.warn('Viewer setting border_width must be between 0 and 1:', settings.border_width);
+    }
+  }
 }
 
 /**
@@ -149,10 +181,12 @@ Data.prototype.parseManifest = function(json) {
   config.size.atlas = json.config.sizes.atlas;
   config.size.lodCell = json.config.sizes.lod;
   config.size.points = json.point_sizes;
+  config.setViewerSettings(json);
   // update the point size DOM element
   world.elems.pointSize.min = 0;
   world.elems.pointSize.max = config.size.points.max;
   world.elems.pointSize.value = config.size.points.initial / window.devicePixelRatio;
+  world.elems.borderWidth.value = config.viewer.borderWidth;
   // set number of atlases and textures
   this.atlasCount = json.atlas.count;
   this.textureCount = Math.ceil(json.atlas.count / config.atlasesPerTex);
@@ -546,7 +580,11 @@ function Layout() {
 
 Layout.prototype.init = function(options) {
   this.options = options;
-  this.selected = data.json.initial_layout || Object.keys(options)[0];
+  this.selected = config.viewer.initialLayout;
+  if (options.indexOf(this.selected) === -1) {
+    console.warn('This pixplot has no ' + this.selected + ' layout; starting with umap');
+    this.selected = 'umap';
+  }
   this.initializeMobileLayoutOptions();
   this.initializeUmapInputs();
   this.showHideIcons();
@@ -1388,15 +1426,15 @@ World.prototype.getShaderMaterial = function(obj) {
       },
       borderWidth: {
         type: 'f',
-        value: 0.15,
+        value: config.viewer.borderWidth,
       },
       selectedBorderColor: {
         type: 'vec3',
-        value: new Float32Array([234/255, 183/255, 85/255]),
+        value: new Float32Array(config.viewer.lassoBorderColor),
       },
       clusterBorderColor: {
         type: 'vec3',
-        value: new Float32Array([255/255, 255/255, 255/255]),
+        value: new Float32Array(config.viewer.clusterBorderColor),
       },
       display: {
         type: 'f',
@@ -3978,6 +4016,26 @@ function getCanvasSize() {
     w: elem.clientWidth,
     h: elem.clientHeight,
   }
+}
+
+/**
+* Color helper
+* return [r, g, b] scaled 0:1 for any CSS color string ('red', '#ff0000', ...), else null
+**/
+
+function parseColor(value) {
+  if (typeof value !== 'string') return null;
+  var ctx = document.createElement('canvas').getContext('2d');
+  // the browser ignores invalid colors, so a valid color reads back the same over either default
+  ctx.fillStyle = '#000000';
+  ctx.fillStyle = value;
+  var overBlack = ctx.fillStyle;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = value;
+  if (overBlack !== ctx.fillStyle) return null;
+  ctx.fillRect(0, 0, 1, 1);
+  var px = ctx.getImageData(0, 0, 1, 1).data;
+  return [px[0]/255, px[1]/255, px[2]/255];
 }
 
 /**
